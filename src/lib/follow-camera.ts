@@ -127,6 +127,11 @@ export function createFollowCamera(
     frame,
     follow,
     recenter,
+    clear() {
+      pending = null;
+      displayed = null;
+      if (cameraFlight) map.stop();
+    },
     dispose() {
       if (catchUp !== null) cancelAnimationFrame(catchUp);
       map.off("dragstart", explore);

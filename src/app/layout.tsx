@@ -4,8 +4,10 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "FreeMaps",
-  description: "See your live location on an interactive map.",
+  title: "Smart Helmet live location | FreeMaps",
+  description: "View live location shared by the designated Smart Helmet phone.",
+  robots: { index: false, follow: false },
+  referrer: "no-referrer",
 };
 
 export const viewport: Viewport = {

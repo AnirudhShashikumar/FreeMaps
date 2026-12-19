@@ -4,16 +4,18 @@ export function RecenterButton({
   following,
   disabled,
   onClick,
+  label = "Recenter on my location",
 }: {
   following: boolean;
   disabled: boolean;
   onClick: () => void;
+  label?: string;
 }) {
   return (
     <button
       type="button"
       className="recenter"
-      aria-label="Recenter on my location"
+      aria-label={label}
       aria-pressed={following}
       disabled={disabled}
       onClick={onClick}

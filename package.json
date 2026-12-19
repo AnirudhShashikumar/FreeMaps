@@ -18,11 +18,14 @@
     "prebuild": "node scripts/prepare-map-worker.mjs"
   },
   "dependencies": {
+    "@ably/pubsub-device": "3.4.1",
+    "@ably/pubsub-server": "3.4.1",
     "lucide-react": "1.94.0",
     "maplibre-gl": "6.23.0",
     "next": "16.5.3",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@next/eslint-plugin-next": "16.5.3",

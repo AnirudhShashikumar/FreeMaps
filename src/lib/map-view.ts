@@ -94,6 +94,11 @@ export function createMapView(
       overlay.update(fix);
     },
     setCurrent: overlay.setCurrent,
+    clear() {
+      lastFix = null;
+      camera.clear();
+      overlay.clear();
+    },
     recenter(fix: TrackedLocation) {
       camera.recenter(fix);
     },

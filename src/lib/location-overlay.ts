@@ -129,6 +129,16 @@ export function createLocationOverlay(
     addLayers,
     setCurrent,
     update,
+    clear() {
+      stop();
+      marker?.remove();
+      marker = null;
+      fix = null;
+      rendered = null;
+      areaCenter = null;
+      drawnAccuracy = null;
+      map.getSource<GeoJSONSource>(AREA)?.setData(EMPTY_AREA);
+    },
     dispose() {
       stop();
       motion.removeEventListener("change", finishMotion);

@@ -1,19 +1,41 @@
-# FreeMaps
+# Smart Helmet live location demo
 
-FreeMaps is a full-screen live location map. Allow location access to see the device's position and its reported accuracy. The camera follows as new fixes arrive. Pan or rotate to explore, then use the bottom-right crosshair to resume following.
+One phone shares its GPS from `/transmit`. Everyone opening `/` sees that phone’s location without an account or a location permission prompt. Use the same production `/` URL in every emergency SMS. The existing map runs on MapLibre and [OpenFreeMap Liberty](https://openfreemap.org/quick_start/).
 
-Built with Next.js App Router, React, strict TypeScript, MapLibre GL JS, [OpenFreeMap Liberty](https://openfreemap.org/quick_start/), the browser Geolocation API, and CSS.
+## Set up Ably
 
-## Run locally
+1. In the [Ably dashboard](https://ably.com/dashboard), create a Pub/Sub application. Open **API Keys**, create or select a key, and copy the full `appId.keyId:secret` value. For a restricted key, grant `publish` and `message-subscribe` on `smart-helmet-live-location`. Leave channel rules for persisted history and persist-last-message disabled. [Ably capabilities](https://ably.com/docs/auth/capabilities)
+2. Generate a separate transmitter code with Node.js 24. Give it only to the designated phone’s operator.
 
-Use Node.js 24 and npm.
+   ```sh
+   node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
+   ```
 
-```sh
-npm ci
-npm run dev
-```
+3. Copy [.env.example](.env.example) to `.env.local` and set `ABLY_API_KEY` and `TRANSMITTER_ACCESS_CODE`. Keep both server-side and out of source control.
 
-Open [localhost:3000](http://localhost:3000) and allow location access. To serve the production build locally, run `npm run build` followed by `npm start`. The development and build scripts prepare the version-matched MapLibre worker for same-origin loading.
+   ```sh
+   npm ci
+   cp .env.example .env.local
+   # Fill in both values before starting.
+   npm run dev
+   ```
+
+Open [localhost:3000](http://localhost:3000). Use HTTPS for the two-phone demo because a plain HTTP LAN address usually cannot access phone GPS.
+
+## Deploy to Vercel
+
+Import the repository using the **Next.js** preset, Node.js 24, and the default build command. In **Settings → Environment Variables**, add both variables to **Production**, then deploy or redeploy. Use the project’s stable HTTPS domain and ensure it is publicly accessible to SMS recipients. [Vercel environment variables](https://vercel.com/docs/environment-variables)
+
+## Run the demo
+
+1. On the designated phone, open `https://YOUR-PROJECT.vercel.app/transmit`. Enter the code, tap **Start Transmitting**, and allow precise location. Wait until **Last sent** appears.
+2. Tap **Copy Viewing Link**. Open that link on another phone or laptop. The viewer should show the rider dot and GPS accuracy without asking for device location. Open it on a third device to check simultaneous viewers.
+3. Keep the transmitter page visible and walk a short route. Check marker motion, pan and recenter on a viewer, then briefly interrupt the network. Verify that the last known location remains visible and that a fresh fix restores Live. Put the same permanent root URL in the helmet’s existing SMS message.
+4. Tap **Stop Transmitting**. When the stop signal reaches Ably, viewers show **Transmission stopped** and the marker clears. If the transmitter is offline when stopped, viewers age out to **Last known location** and the phone stops sharing locally.
+
+An active transmitter requests a screen wake lock where supported. A phone can suspend browser GPS when the screen locks or the browser moves to the background. Keep the transmitter tab visible and the phone awake during the demo. Updates depend on real GPS fixes, with uploads capped at roughly once a second.
+
+Anyone with the public URL can see the shared location. Ably can replay the most recent message from its short-lived buffer when available. The app requests one replayed message and uses no persistent location history. OpenFreeMap requests reveal the area being viewed to the map provider. Password attempts are limited per server instance. [Ably rewind](https://ably.com/docs/channels/options/rewind)
 
 ## Verify
 
@@ -26,26 +48,4 @@ npx playwright install chromium
 npm run test:browser
 ```
 
-Unit tests simulate location measurements and browser lifecycle events. Browser tests run against the production build using simulated locations, the locally served worker, and live OpenFreeMap tiles. They require internet access and exercise following, panning, recentering, mobile viewport sizes, permission retry, map retry, and WebGL failure.
-
-## Deploy to Vercel
-
-Import the repository into Vercel, use the **Next.js** preset, and deploy with the default build command. The project pins Node.js 24. No environment variables, API keys, database, or backend setup are required. Open the generated HTTPS URL on your devices. [Vercel’s Next.js guide](https://vercel.com/docs/frameworks/full-stack/nextjs)
-
-## Test on physical devices
-
-Open the HTTPS deployment in iPhone and iPad Safari, Android Chrome, and the desktop browsers you support. A plain HTTP address on a local network generally cannot request location from a phone.
-
-1. Grant precise location outdoors. Check the first fix, blue dot, and accuracy area. Compare with a known landmark.
-2. Walk a short route, stop, and check for drift or lag. Pan, rotate, and pinch to zoom. Recenter and confirm that following resumes at the chosen zoom.
-3. Rotate the device and expand or collapse the browser toolbar. Check the control, attribution, and safe areas.
-4. Deny location, restore access in browser settings, and retry. Switch away for 30 seconds and return. Confirm the app marks old fixes and resumes when a fresh one arrives.
-5. Interrupt connectivity while moving the map and verify recovery when the connection returns.
-
-## Location and privacy
-
-High-accuracy mode is a request to the operating system. Accuracy and update cadence depend on hardware, browser and OS settings, permissions, and signal quality. Approximate permission and indoor use can yield coarse fixes. The map requires WebGL 2. The watcher pauses when the page is hidden and resumes when it returns. Mobile browsers can suspend pages while minimized or locked. [Browser geolocation requirements](https://developer.mozilla.org/en-US/docs/Web/API/Geolocation/watchPosition)
-
-An accepted fix provides the center and reported radius for the geographic accuracy area. The blue dot is smoothed within the fix's uncertainty and stops when measurements stop. After 25 seconds without a fresh fix, the last known dot and area appear gray.
-
-Coordinates are processed in memory on the device. FreeMaps does not upload coordinates, persist location history, put location in the URL, or include analytics. OpenFreeMap receives requests for the visible map tiles, which can reveal the approximate area being viewed and the requester’s IP address.
+The browser suite uses simulated GPS, a mocked Ably service, and live OpenFreeMap assets. Verify hosted Ably and the two-device GPS flow after configuring the production credentials.

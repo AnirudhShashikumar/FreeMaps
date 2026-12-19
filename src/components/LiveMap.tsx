@@ -1,98 +1,83 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useLiveLocation } from "../hooks/useLiveLocation.ts";
-import { FollowMode } from "../lib/follow-mode.ts";
-import type { MapIssue, MapView } from "../lib/map-view.ts";
+import { useEffect, useRef, useState } from "react";
+import { useMapViewport } from "../hooks/useMapViewport.ts";
+import { riderFix, trackingStatus, updatedAgo, type BroadcastMessage, type Connection } from "../lib/broadcast/message.ts";
+import { subscribeToRider } from "../lib/broadcast/subscribe.ts";
 import type { TrackedLocation } from "../types/location.ts";
-import { LocationStatus } from "./LocationStatus.tsx";
+import { MapNotice } from "./LocationStatus.tsx";
 import { RecenterButton } from "./RecenterButton.tsx";
 
+const labels = {
+  waiting: "Waiting for location",
+  live: "Live",
+  delayed: "Delayed",
+  lastKnown: "Last known location",
+  stopped: "Transmission stopped",
+};
+const connectivity = {
+  connecting: "Connecting…",
+  connected: "",
+  disconnected: "Connection interrupted",
+  failed: "Realtime unavailable",
+};
+
 export function LiveMap() {
-  const container = useRef<HTMLDivElement>(null);
-  const view = useRef<MapView | null>(null);
-  const latest = useRef<TrackedLocation | null>(null);
-  const lastViewport = useRef<ReturnType<MapView["viewport"]>>(undefined);
-  const mode = useRef(new FollowMode());
-  const current = useRef(false);
-  const [mapIssue, setMapIssue] = useState<MapIssue | null>(null);
-  const [mapAvailable, setMapAvailable] = useState(false);
-  const [following, setFollowing] = useState(true);
-  const [mapAttempt, setMapAttempt] = useState(0);
+  const { container, onFix, clearFix, setCurrent, mapIssue, mapAvailable, following, retryMap, recenter } = useMapViewport();
+  const [latest, setLatest] = useState<BroadcastMessage | null>(null);
+  const [connection, setConnection] = useState<Connection>("connecting");
+  const [now, setNow] = useState(0);
+  const previous = useRef<{ update: string; fix: TrackedLocation } | null>(null);
+  const location = latest?.type === "location" ? latest : null;
+  const hasFix = location !== null;
+  const status = trackingStatus(latest, connection, now);
 
-  const onFix = useCallback((fix: TrackedLocation) => {
-    latest.current = fix;
-    current.current = true;
-    view.current?.setCurrent(true);
-    view.current?.update(fix);
-  }, []);
-
-  const { state, retry: retryLocation } = useLiveLocation(onFix);
-  useEffect(() => {
-    current.current = state.isCurrent;
-    view.current?.setCurrent(state.isCurrent);
-  }, [state.isCurrent]);
-
-  const retryMap = useCallback(() => {
-    setMapIssue(null);
-    setMapAvailable(false);
-    setMapAttempt((attempt) => attempt + 1);
-  }, []);
+  useEffect(() => subscribeToRider((message) => {
+    setNow(Date.now());
+    setLatest(message);
+  }, setConnection), []);
 
   useEffect(() => {
-    const element = container.current;
-    if (!element) return;
-    let disposed = false;
-    let instance: MapView | null = null;
-    let issue: MapIssue | null = null;
+    if (!hasFix) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [hasFix]);
 
-    function updateIssue(next: MapIssue | null) {
-      issue = next;
-      setMapIssue(next);
-      setMapAvailable(next !== "webgl" && instance !== null);
+  useEffect(() => setCurrent(status === "live"), [setCurrent, status]);
+
+  useEffect(() => {
+    if (!location) {
+      if (previous.current) clearFix();
+      previous.current = null;
+      return;
     }
-
-    void import("../lib/map-view.ts").then((mapModule) => {
-      if (disposed) return;
-      try {
-        instance = mapModule.createMapView(element, mode.current, setFollowing, updateIssue, lastViewport.current);
-        view.current = instance;
-        setMapAvailable(true);
-        instance.setCurrent(current.current);
-        if (latest.current) instance.update(latest.current);
-      } catch (error) {
-        updateIssue(mapModule.getMapIssue(error));
-      }
-    }).catch(() => {
-      if (!disposed) updateIssue("network");
-    });
-
-    function onOnline() {
-      if (issue === "network") retryMap();
-    }
-    window.addEventListener("online", onOnline);
-    return () => {
-      disposed = true;
-      window.removeEventListener("online", onOnline);
-      if (instance) lastViewport.current = instance.viewport();
-      instance?.dispose();
-      view.current = null;
-    };
-  }, [mapAttempt, retryMap]);
-
-  function recenter() {
-    if (latest.current) view.current?.recenter(latest.current);
-  }
+    const last = previous.current;
+    const fix = riderFix(location, last?.update === location.broadcastId ? last.fix : null);
+    previous.current = { update: location.broadcastId, fix };
+    onFix(fix);
+  }, [clearFix, location, onFix]);
 
   return (
-    <main className="map-screen" aria-label="FreeMaps live location">
+    <main className="map-screen" aria-label="Smart Helmet live location">
       <div ref={container} className="map-canvas" />
-      <LocationStatus state={state} mapIssue={mapIssue} onRetryLocation={retryLocation} onRetryMap={retryMap} />
-      <RecenterButton
-        following={following && state.hasFix}
-        disabled={!mapAvailable || !state.hasFix}
-        onClick={recenter}
-      />
+      <div className="statuses">
+        <MapNotice issue={mapIssue} retry={retryMap} />
+        <div className="rider-status">
+          <div className="rider-summary" role="status">
+            <span className="rider-signal" data-live={status === "live"} aria-hidden="true" />
+            <strong>{labels[status]}</strong>
+          </div>
+          {location && (
+            <div className="rider-details">
+              <time dateTime={new Date(location.timestamp).toISOString()}>{updatedAgo(location.timestamp, now)}</time>
+              <span>GPS ±{Math.ceil(location.accuracy).toLocaleString()} m</span>
+            </div>
+          )}
+          {connectivity[connection] && <span className="rider-details">{connectivity[connection]}</span>}
+        </div>
+      </div>
+      <RecenterButton label="Recenter on the rider" following={following && hasFix}
+        disabled={!mapAvailable || !hasFix} onClick={recenter} />
     </main>
   );
 }

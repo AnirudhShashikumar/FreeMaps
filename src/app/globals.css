@@ -175,3 +175,83 @@ button {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.rider-status {
+  display: grid;
+  max-width: 100%;
+  gap: 4px;
+  padding: 9px 12px;
+  border: 1px solid #26344916;
+  border-radius: 14px;
+  background: #fffffffa;
+  box-shadow: 0 2px 8px #25375018;
+  font-size: 13px;
+  line-height: 17px;
+}
+
+.rider-summary,
+.rider-details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+}
+
+.rider-signal {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: #7c8795;
+}
+
+.rider-signal[data-live="true"] {
+  background: #237945;
+}
+
+.rider-details {
+  color: #4e5d71;
+  font-size: 12px;
+}
+
+
+.transmitter {
+  width: min(100%, 300px);
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - var(--safe-bottom) - 88px);
+  overflow: auto;
+  pointer-events: auto;
+  gap: 8px;
+}
+
+.transmitter form {
+  display: grid;
+  gap: 6px;
+}
+
+.transmitter :is(button, input) {
+  min-height: 44px;
+  width: 100%;
+  padding: 6px 10px;
+  border: 1px solid #26344940;
+  border-radius: 8px;
+  background: white;
+  color: inherit;
+  font: inherit;
+}
+
+.transmitter button {
+  cursor: pointer;
+  color: #075ecb;
+  font-weight: 650;
+}
+
+.transmitter button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.transmitter p {
+  color: #4e5d71;
+  margin: 0;
+  font-size: 12px;
+}

@@ -15,5 +15,6 @@ export default defineConfig({
     command: `npm run start -- --port ${port}`,
     url: `http://localhost:${port}`,
     timeout: 30_000,
+    env: { ABLY_API_KEY: "test.demo:browser-fixture", TRANSMITTER_ACCESS_CODE: "T".repeat(43) },
   },
 });
